@@ -1,0 +1,6 @@
+CREATE SCHEMA IF NOT EXISTS analytics;
+CREATE OR REPLACE VIEW analytics.vw_order_base AS
+SELECT o.order_id,o.customer_id,c.customer_unique_id,c.customer_state,o.order_status,NULLIF(o.order_purchase_timestamp,'')::timestamp purchase_ts,NULLIF(o.order_delivered_customer_date,'')::timestamp delivered_ts,NULLIF(o.order_estimated_delivery_date,'')::timestamp estimated_delivery_ts FROM orders o LEFT JOIN customers c ON o.customer_id=c.customer_id;
+CREATE OR REPLACE VIEW analytics.vw_order_item_detail AS
+SELECT i.order_id,i.order_item_id,i.product_id,i.seller_id,i.price::numeric item_revenue,i.freight_value::numeric freight_value,b.customer_unique_id,b.customer_state,b.order_status,b.purchase_ts,b.delivered_ts,b.estimated_delivery_ts,COALESCE(t.product_category_name_english,p.product_category_name,'unknown') category FROM order_items i JOIN analytics.vw_order_base b ON i.order_id=b.order_id LEFT JOIN products p ON i.product_id=p.product_id LEFT JOIN category_translation t ON p.product_category_name=t.product_category_name;
+CREATE OR REPLACE VIEW analytics.vw_delivered_order_items AS SELECT *,EXTRACT(EPOCH FROM(delivered_ts-purchase_ts))/86400.0 delivery_days,(delivered_ts>estimated_delivery_ts) is_late FROM analytics.vw_order_item_detail WHERE order_status='delivered' AND delivered_ts IS NOT NULL;
